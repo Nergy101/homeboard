@@ -1,0 +1,15 @@
+[Unit]
+Description=Pi Server Dashboard (web UI + API on :8000)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/piserver/dashboard
+Environment=PISERVER_HOME=/opt/piserver
+ExecStart=/opt/piserver/dashboard/.venv/bin/python -m uvicorn app:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

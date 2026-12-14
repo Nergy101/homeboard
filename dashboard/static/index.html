@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pi Server Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>🍓 Pi Server Dashboard</h1>
+    <div id="system-summary" class="system-summary">loading…</div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="card-head">
+        <h2>Setup steps</h2>
+        <div class="toolbar">
+          <label class="confirm-label" title="Required to include the destructive storage step">
+            <input type="checkbox" id="confirm-destructive">
+            include format-drive step
+          </label>
+          <button id="run-all" class="btn btn-primary">▶ Run all pending</button>
+        </div>
+      </div>
+      <table id="steps-table">
+        <thead>
+          <tr><th>ID</th><th>Step</th><th>Status</th><th>Last run</th><th>Actions</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Stacks</h2></div>
+      <table id="stacks-table">
+        <thead><tr><th>Stack</th><th>Running</th><th>Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Containers</h2></div>
+      <table id="containers-table">
+        <thead><tr><th>Name</th><th>Image</th><th>State</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <div id="log-drawer" class="log-drawer hidden">
+    <div class="log-head">
+      <span id="log-title">Log</span>
+      <button id="log-close" class="btn">✕</button>
+    </div>
+    <pre id="log-content"></pre>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+services:
+    homepage:
+        image: ghcr.io/gethomepage/homepage:latest
+        container_name: homepage
+        restart: unless-stopped
+        mem_limit: 128m
+        ports:
+            - 3003:3000
+        volumes:
+            - ./config:/app/config # Make sure your local config directory exists
+            - /var/run/docker.sock:/var/run/docker.sock # (optional) For docker integrations
+        environment:
+            HOMEPAGE_ALLOWED_HOSTS: home.nergy.space # required, may need port. See gethomepage.dev/installation/#homepage_allowed_hosts
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"

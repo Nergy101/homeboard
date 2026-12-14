@@ -1,0 +1,27 @@
+---
+# For configuration options and examples, please see:
+# https://gethomepage.dev/configs/info-widgets/
+
+# - greeting:
+#       text_size: xl
+#       text: Well, hello there!
+- logo:
+      icon: https://portfolio.nergy.space/assets/nemic-logos/Logo_Nemic-40.png
+
+- resources:
+      cpu: true
+      memory: true
+      refresh: 3000 # optional, in ms
+      disk: /
+
+- openmeteo:
+      label: Utrecht
+      latitude: 52.09083
+      longitude: 5.12222
+      cache: 5
+      units: metric
+
+- search:
+      provider: custom
+      url: https://www.qwant.com/?q=
+      target: _blank

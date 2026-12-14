@@ -1,0 +1,12 @@
+# Shared Watchtower — watches every container on this host that carries the
+# label com.centurylinklabs.watchtower.enable=true (see --label-enable below),
+# regardless of which project directory it was started from.
+services:
+    watchtower:
+        image: containrrr/watchtower:latest
+        container_name: watchtower
+        restart: unless-stopped
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock
+        command: --api-version 1.52 --interval 60 --cleanup --stop-timeout 120s --label-enable
+        mem_limit: 64m

@@ -1,9 +1,9 @@
-# Raspberry Pi Server
+# homeboard — Raspberry Pi 5 home server
 
-Step-by-step, script-driven setup for a single Raspberry Pi (4 or 5, 8 GB
-recommended, Raspberry Pi OS Lite 64-bit, Bookworm): Plex, Pi-hole, Home
-Assistant, a Samba NAS share, Docker Swarm, arbitrary compose stacks, and a
-FastAPI dashboard skeleton on top.
+Script-driven setup + web dashboard for a single Raspberry Pi 5 (16 GB RAM
+recommended), Raspberry Pi OS Lite 64-bit (Bookworm). Sets up Plex, Pi-hole,
+Home Assistant, a Samba NAS share, Docker, arbitrary compose stacks imported
+from the nergy.space VPS, and a FastAPI dashboard on top.
 
 ## Repo layout
 
@@ -21,56 +21,92 @@ FastAPI dashboard skeleton on top.
 │   ├── 08_samba.py
 │   ├── 09_stacks.py
 │   └── 10_maintenance.py
-└── dashboard/              # FastAPI skeleton (app.py + requirements.txt)
+├── stacks/                 # compose stacks imported from nergy.space (19)
+│   ├── README.md           # what was imported + the volume-path caveat
+│   └── <name>/compose…     # secrets stripped; values come from .env
+└── dashboard/              # FastAPI app + vanilla JS frontend (static/)
+    ├── app.py
+    ├── static/             # index.html / style.css / app.js
+    └── tests/
 ```
 
-On the Pi, this repo's `scripts/` and `dashboard/` live under
-`/opt/piserver/`, and all service compose files are written by the scripts
-into `/opt/<service>/compose.yaml`. Stacks live in
-`/opt/piserver/stacks/<name>/`.
+On the Pi this repo lives at `/opt/piserver/`. Service compose files are
+written by the scripts into `/opt/<service>/compose.yaml`; imported stacks
+live in `/opt/piserver/stacks/<name>/`.
 
-## Run order (on the Pi)
+## 1. Prepare the Pi
+
+1. Flash Raspberry Pi OS Lite 64-bit (Bookworm) to an SD/SSD, enable SSH in
+   Raspberry Pi Imager, set hostname `piserver`.
+2. Boot, reserve a static IP on the router (the `.env.example` assumes
+   `192.168.1.10` — adjust `PI_IP`).
+3. Attach the external drive that will become `/mnt/tank`.
+4. Copy this repo to the Pi:
+   ```bash
+   sudo mkdir -p /opt/piserver
+   # from your laptop: scp -r homeboard/* pi@<pi-ip>:/tmp/ then
+   sudo mv /tmp/homeboard/* /opt/piserver/   # (scripts/, stacks/, dashboard/)
+   ```
+
+## 2. Configure secrets (never commit these)
 
 ```bash
-sudo mkdir -p /opt/piserver/scripts /opt/piserver/stacks
-cp .env.example /opt/piserver/.env        # then edit values
+sudo cp /opt/piserver/.env.example /opt/piserver/.env
+sudo nano /opt/piserver/.env
+```
+
+Fill in `TZ`, `PI_IP`, `LAN_CIDR`, `PIHOLE_WEBPASSWORD`, `PLEX_CLAIM` (fresh
+token from https://www.plex.tv/claim, valid ~4 min), `SMB_USER`, `SMB_PASSWORD`,
+and the stack variables (`UMAMI_APP_SECRET`, `UMAMI_POSTGRES_PASSWORD`,
+`BESZEL_TOKEN`, `RECAPTCHA_SECRET`, `RECAPTCHA_PUB_SECRET`, `SITE_PASSWORD`,
+`SITE_URL`, `SESSION_SECRET`, `KIKKER_CODE`, `DEAPI_API_KEY`, `FAL_KEY`,
+`VAPID_*`, `PORT`). All stack compose files reference these via `${VAR}` —
+no secrets live in the repo. Stacks that declare `env_file: .env` have an
+empty placeholder `.env` in their folder (gitignored); real values are
+injected via `--env-file /opt/piserver/.env` by `09_stacks.py`.
+
+## 3. Run the setup (in order)
+
+```bash
+cd /opt/piserver
 sudo python3 scripts/00_preflight.py
-sudo python3 scripts/01_system_prep.py   # reboot if kernel upgraded
-sudo python3 scripts/02_install_docker.py  # re-login afterwards
-sudo python3 scripts/03_storage.py
+sudo python3 scripts/01_system_prep.py   # reboot if the kernel upgraded
+sudo python3 scripts/02_install_docker.py # re-login afterwards
+sudo python3 scripts/03_storage.py       # DESTRUCTIVE: formats the tank drive
 sudo python3 scripts/04_swarm.py
-sudo python3 scripts/05_pihole.py        # then point router DNS at the Pi
-sudo python3 scripts/06_plex.py          # needs fresh PLEX_CLAIM in .env
+sudo python3 scripts/05_pihole.py        # then point the router DNS at the Pi
+sudo python3 scripts/06_plex.py          # needs a fresh PLEX_CLAIM in .env
 sudo python3 scripts/07_homeassistant.py
 sudo python3 scripts/08_samba.py
-sudo python3 scripts/09_stacks.py import /where/your/composes/live
 sudo python3 scripts/09_stacks.py up
 ```
 
-## Services
+Or drive all of it from the dashboard (below) — same scripts, with live logs.
 
-| Service | Port | Access |
-|---|---|---|
-| Plex | 32400 | `http://<pi-ip>:32400/web` |
-| Pi-hole | 8080 | `http://<pi-ip>:8080/admin` |
-| Home Assistant | 8123 | `http://<pi-ip>:8123` |
-| NAS (Samba) | 445 | `\\<pi-ip>\tank` |
-| Dashboard API | 8000 | `http://<pi-ip>:8000/docs` |
+## 4. Fix stack volume paths before `up`
 
-## Dashboard (web UI + API)
+Several imported stacks use **absolute VPS paths** (e.g. `/tovedem/data`,
+`/umami/db/data`, `/srv/...`). On the Pi these must live under the tank:
+repoint them to `/mnt/tank/appdata/<stack>/...` in each
+`stacks/<name>/compose.yaml` first. `09_stacks.py` prints a warning about
+this on import. Then:
 
-A product-style dashboard that runs the setup for you and shows live status:
+```bash
+sudo python3 scripts/09_stacks.py status
+sudo python3 scripts/09_stacks.py up            # all stacks
+sudo python3 scripts/09_stacks.py up muorg     # one stack
+```
 
-- **Setup steps panel** — all 11 scripts (00–10) with a status badge
-  (`not-run` / `running` / `done` / `failed`), detected by probing the system
-  (hostname, docker, `/mnt/tank` mount, swarm state, running containers,
-  samba config). One-click **Run**, per-step **log drawer** with live output,
-  and **▶ Run all pending** to execute everything in order. The destructive
-  storage step (03) requires an explicit confirmation.
-- **Stacks panel** — every stack in `/opt/piserver/stacks/` with
-  up / down / restart / pull buttons.
-- **Containers + system card** — CPU temp, tank disk usage, swarm state,
-  and the full container list. Auto-refreshes every 2.5 s.
+If you add more compose projects later:
+`sudo python3 scripts/09_stacks.py import /path/with/compose-projects`.
+
+## 5. Dashboard (web UI + API)
+
+Dark "homeboard" UI served by FastAPI: stat strip (CPU temp, tank, RAM,
+Pi-hole), tabs for Overview (services, Pi-hole 24h chart, system, Pi-hole
+summary, maintenance), Setup (all 11 steps with run/re-run, destructive
+confirm, ▶ Run all pending, streaming log), and Stacks & containers
+(up/down/restart/pull per stack, container list). Auto-refreshes 2.5 s.
 
 ```bash
 cd /opt/piserver/dashboard
@@ -86,17 +122,51 @@ sudo cp /opt/piserver/dashboard/piserver-dashboard.service /etc/systemd/system/
 sudo systemctl enable --now piserver-dashboard
 ```
 
-API docs: `http://<pi-ip>:8000/docs`. Key endpoints: `GET /api/steps`,
-`POST /api/steps/{id}/run?confirm=true`, `POST /api/steps/run-all`,
-`GET /api/steps/{id}` (live log), `/api/system`, `/api/containers`,
-`/api/stacks`, `POST /api/stacks/{name}/{up|down|restart|pull}`.
-
-Develop/test the dashboard off-Pi (uses a fake `PISERVER_HOME`):
+### Local development / demo mode (off-Pi)
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest dashboard/tests/ -q
+python -m pytest dashboard/tests/ -q        # uses a fake PISERVER_HOME
+
+# realistic fake Pi on your laptop:
+PISERVER_DEMO=1 PISERVER_HOME=/tmp/hb-demo uvicorn app:app --port 8000
+# -> simulated cpu temp / RAM / uptime / 13 containers / Pi-hole 24h chart
+#    and summary; steps 00-09 show done. Without PISERVER_DEMO the app probes
+#    the real host and /api/pihole* return 404 (UI shows "no data").
 ```
+
+### API
+
+`http://<pi-ip>:8000/docs` — key endpoints:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/steps` | all 11 setup steps with status/last run |
+| `GET /api/steps/{id}` | live log of a step |
+| `POST /api/steps/{id}/run?action=&confirm=` | run one step (03 needs `confirm=true`) |
+| `POST /api/steps/run-all?confirm=` | run all pending in order |
+| `GET /api/system` | hostname, ip, cpu temp, RAM, tank, swarm, uptime |
+| `GET /api/services` + `POST /api/services/{plex\|pihole\|homeassistant\|samba}/restart` | core services |
+| `GET /api/containers` | all containers (+ compose project label) |
+| `GET /api/stacks` + `POST /api/stacks/{name}/{up\|down\|restart\|pull}` | compose stacks |
+| `GET /api/pihole24h`, `GET /api/pihole/summary` | Pi-hole chart/summary (demo only for now) |
+
+## Services
+
+| Service | Port | Access |
+|---|---|---|
+| Plex | 32400 | `http://<pi-ip>:32400/web` |
+| Pi-hole | 8080 | `http://<pi-ip>:8080/admin` |
+| Home Assistant | 8123 | `http://<pi-ip>:8123` |
+| NAS (Samba) | 445 | `\\<pi-ip>\tank` |
+| Dashboard API | 8000 | `http://<pi-ip>:8000/docs` |
+
+## Imported stacks (from nergy.space)
+
+beszel, blog, dockhand, emo-kikkers, fitness-tracker, fitness-tracker-demo,
+homepage, kuma, mistral-playground, muorg, nginx-proxy-manager,
+pocketbase-retroranker, pocketbase-tovedem, portfolio, retroranker,
+sessionplanner, tovedem, umami, watchtower — see `stacks/README.md`.
 
 ## Maintenance
 
@@ -105,3 +175,5 @@ sudo python3 scripts/10_maintenance.py update   # pull + recreate images
 sudo python3 scripts/10_maintenance.py backup   # tar appdata to /mnt/tank/backups
 sudo python3 scripts/10_maintenance.py prune    # docker system prune
 ```
+
+(or the Maintenance card on the dashboard Overview tab.)

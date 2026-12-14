@@ -3,58 +3,144 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pi Server Dashboard</title>
+  <title>homeboard</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header>
-    <h1>🍓 Pi Server Dashboard</h1>
-    <div id="system-summary" class="system-summary">loading…</div>
-  </header>
+  <div class="page">
 
-  <main>
-    <section class="card">
-      <div class="card-head">
-        <h2>Setup steps</h2>
-        <div class="toolbar">
-          <label class="confirm-label" title="Required to include the destructive storage step">
-            <input type="checkbox" id="confirm-destructive">
-            include format-drive step
-          </label>
-          <button id="run-all" class="btn btn-primary">▶ Run all pending</button>
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-logo" id="brand-logo"></div>
+        <div>
+          <div class="brand-title">
+            homeboard
+            <span class="pill green" id="host-pill"><span class="dot up"></span><span id="host-pill-text">…</span></span>
+          </div>
+          <div class="subtle" id="host-sub">loading…</div>
         </div>
       </div>
-      <table id="steps-table">
-        <thead>
-          <tr><th>ID</th><th>Step</th><th>Status</th><th>Last run</th><th>Actions</th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </section>
+      <div class="header-actions">
+        <span class="pill zinc">live · auto-refresh 2.5s</span>
+        <button class="btn ghost" id="refresh-btn"></button>
+      </div>
+    </header>
 
-    <section class="card">
-      <div class="card-head"><h2>Stacks</h2></div>
-      <table id="stacks-table">
-        <thead><tr><th>Stack</th><th>Running</th><th>Actions</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </section>
+    <!-- Stat strip -->
+    <div class="grid-stats" id="stat-strip"></div>
 
-    <section class="card">
-      <div class="card-head"><h2>Containers</h2></div>
-      <table id="containers-table">
-        <thead><tr><th>Name</th><th>Image</th><th>State</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </section>
-  </main>
-
-  <div id="log-drawer" class="log-drawer hidden">
-    <div class="log-head">
-      <span id="log-title">Log</span>
-      <button id="log-close" class="btn">✕</button>
+    <!-- Tabs -->
+    <div class="tabs-list" id="tabs-list">
+      <button class="tab-btn active" data-tab="overview"></button>
+      <button class="tab-btn" data-tab="setup"></button>
+      <button class="tab-btn" data-tab="stacks"></button>
     </div>
-    <pre id="log-content"></pre>
+
+    <!-- Overview -->
+    <section class="tab-panel active" id="tab-overview">
+      <div class="grid-main">
+        <div class="col">
+          <div class="card card-pad">
+            <div class="card-title">
+              <h2>Services</h2>
+              <span class="pill zinc">GET /api/services · /api/containers</span>
+            </div>
+            <div class="grid-2" id="services-grid"></div>
+          </div>
+          <div class="card card-pad">
+            <div class="card-title">
+              <h2 id="pihole-chart-title"></h2>
+              <div class="legend">
+                <span><i style="background:#0ea5e9"></i>queries</span>
+                <span><i style="background:#10b981"></i>blocked</span>
+              </div>
+            </div>
+            <div class="chart-wrap" id="pihole-chart"></div>
+            <div class="subtle mt-2" id="pihole-chart-foot"></div>
+          </div>
+          <div class="card card-pad">
+            <div class="card-title"><h2 id="maint-title"></h2></div>
+            <div class="flex flex-wrap gap-2" id="maint-actions"></div>
+            <div class="subtle mt-3" id="maint-foot"></div>
+          </div>
+          <div class="card card-pad">
+            <div class="card-title"><h2 id="nextup-title"></h2></div>
+            <ul class="check-list" id="nextup-list"></ul>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card card-pad">
+            <div class="card-title"><h2 id="system-title"></h2></div>
+            <dl class="kv" id="system-kv"></dl>
+            <div class="subtle mt-3">GET /api/system</div>
+          </div>
+          <div class="card card-pad" id="pihole-card">
+            <div class="card-title"><h2 id="pihole-title"></h2></div>
+            <dl class="kv" id="pihole-kv"></dl>
+            <div class="subtle mt-3 mb-3">top blocked</div>
+            <ul class="check-list" id="pihole-top"></ul>
+            <div class="subtle mt-3">GET /api/pihole/summary</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section class="tab-panel" id="tab-setup">
+      <div class="card card-pad">
+        <div class="steps-toolbar">
+          <div>
+            <div style="font-size:.875rem;font-weight:600;color:#e4e4e7">Setup steps</div>
+            <div class="subtle">GET /api/steps · POST /api/steps/{id}/run</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <label class="check-label" title="Required to include the destructive storage step">
+              <input type="checkbox" id="confirm-destructive"> allow destructive
+            </label>
+            <button class="btn primary" id="run-all-btn">▶ Run all pending</button>
+          </div>
+        </div>
+        <div class="progress">
+          <div class="bar"><div id="steps-progress" style="background:#10b981"></div></div>
+          <span id="steps-count">0/0</span>
+        </div>
+        <ol class="steps-list" id="steps-list"></ol>
+      </div>
+
+      <div class="card log-card">
+        <div class="log-head">
+          <span id="log-title">step output · tail -f</span>
+          <button class="btn ghost" id="log-clear">clear</button>
+        </div>
+        <div class="log-body" id="log-body">
+          <div class="dim">$ waiting… press “run” on a step to stream its output here (GET /api/steps/{id})</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stacks & containers -->
+    <section class="tab-panel" id="tab-stacks">
+      <div class="card card-pad">
+        <div class="card-title">
+          <h2 id="stacks-title"></h2>
+          <span class="pill zinc">GET /api/stacks · POST /api/stacks/{name}/{action}</span>
+        </div>
+        <div class="grid-stacks" id="stacks-grid"></div>
+      </div>
+      <div class="card card-pad">
+        <div class="card-title">
+          <h2 id="containers-title"></h2>
+          <span class="pill zinc">GET /api/containers</span>
+        </div>
+        <div class="grid-containers" id="containers-grid"></div>
+      </div>
+    </section>
+
+    <footer class="footer subtle">
+      homeboard — Raspberry Pi 5 home server dashboard. Every card maps to a FastAPI
+      endpoint; raspberry accent throughout. Served by <span style="font-family:var(--mono)">dashboard/app.py</span>.
+    </footer>
   </div>
 
   <div id="toast" class="toast hidden"></div>

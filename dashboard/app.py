@@ -5,7 +5,7 @@ Run on the Pi as root (see piserver-dashboard.service):
     uvicorn app:app --host 0.0.0.0 --port 8000
 Then open http://<pi-ip>:8000/
 """
-import json, os, shutil, subprocess, sys, threading, time
+import json, math, os, shutil, subprocess, sys, threading, time
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
@@ -24,6 +24,61 @@ STACKS_DIR = os.path.join(PISERVER_HOME, "stacks")
 ENV_FILE = os.path.join(PISERVER_HOME, ".env")
 STATE_FILE = os.environ.get("PISERVER_STATE_FILE", os.path.join(PISERVER_HOME, "state.json"))
 TANK = os.environ.get("TANK", "/mnt/tank")
+
+# Demo mode (local checking on a laptop): PISERVER_DEMO=1 serves simulated
+# system/container/pi-hole data instead of probing the real host.
+DEMO = os.environ.get("PISERVER_DEMO") == "1"
+DEMO_STARTED = time.time()
+DEMO_BASE_UPTIME_S = 12 * 86400 + 4 * 3600   # pretend the Pi booted 12d 4h ago
+
+DEMO_CONTAINERS = [
+    # name, image, state, status, compose project
+    ("plex", "lscr.io/linuxserver/plex:latest", "running", "Up 12 days", None),
+    ("pihole", "pihole/pihole:latest", "running", "Up 12 days", None),
+    ("homeassistant", "ghcr.io/home-assistant/home-assistant:stable", "running", "Up 12 days", None),
+    ("beszel", "henrygd/beszel:latest", "running", "Up 12 days", "beszel"),
+    ("beszel-agent", "henrygd/beszel-agent:latest", "running", "Up 12 days", "beszel"),
+    ("blog", "nergy101/blog:latest", "running", "Up 3 days", "blog"),
+    ("dockhand", "ghcr.io/dockhand/dockhand:latest", "exited", "Exited (0) 2 hours ago", "dockhand"),
+    ("homepage", "ghcr.io/gethomepage/homepage:latest", "running", "Up 12 days", "homepage"),
+    ("kuma", "louislam/uptime-kuma:1", "running", "Up 12 days", "kuma"),
+    ("nginx-proxy-manager", "jc21/nginx-proxy-manager:latest", "running", "Up 12 days", "nginx-proxy-manager"),
+    ("umami", "ghcr.io/umami-software/umami:postgresql-latest", "running", "Up 5 days", "umami"),
+    ("umami-db", "postgres:15-alpine", "running", "Up 5 days", "umami"),
+    ("watchtower", "containrrr/watchtower:latest", "running", "Up 12 days", "watchtower"),
+]
+DEMO_STACK_STOPPED = {"dockhand"}   # stacks shown as stopped in demo mode
+
+def _demo_uptime():
+    secs = int(DEMO_BASE_UPTIME_S + time.time() - DEMO_STARTED)
+    d, rest = divmod(secs, 86400)
+    h, m = divmod(rest, 3600)
+    return f"{d}d {h}h {m // 60}m"
+
+def _demo_system():
+    t = time.time()
+    return {
+        "cpu_temp_c": round(47.5 + 2.1 * math.sin(t / 90.0) + 0.4 * math.sin(t / 13.0), 1),
+        "hostname": "piserver",
+        "ip": _lan_ip() or "192.168.1.10",
+        "swarm": "active",
+        "uptime": _demo_uptime(),
+        "ram_used_gb": round(5.2 + 0.5 * math.sin(t / 240.0), 1),
+        "ram_total_gb": 16,
+        "tank_total_gb": 931.5,
+        "tank_free_gb": round(612.4 + 3 * math.sin(t / 600.0), 1),
+    }
+
+def _demo_pihole24h():
+    pts = []
+    for h in range(24):
+        base = 2600 + round(1800 * math.sin(h / 3.2))
+        pts.append({"h": f"{h:02d}:00", "queries": base,
+                    "blocked": round(base * (0.14 + 0.05 * math.sin(h / 1.7 + 1)))})
+    tq = sum(p["queries"] for p in pts)
+    tb = sum(p["blocked"] for p in pts)
+    return {"points": pts, "total_queries": tq, "total_blocked": tb,
+            "block_pct": round(tb / tq * 100, 1)}
 
 COMPOSE_NAMES = ("compose.yaml", "compose.yml", "docker-compose.yaml",
                  "docker-compose.yml")
@@ -154,6 +209,14 @@ def step_status(sid):
     with RUN_LOCK:
         if sid in RUNNING:
             return "running"
+    lr = last_run(sid)
+    if DEMO:
+        # pretend the Pi is already set up; step 10 starts as not-run
+        if lr and lr.get("status") == "failed":
+            return "failed"
+        if sid == "10" and not lr:
+            return "not-run"
+        return "done"
     probe = PROBES.get(sid)
     if probe:
         try:
@@ -161,7 +224,6 @@ def step_status(sid):
                 return "done"
         except Exception:
             pass
-    lr = last_run(sid)
     if lr:
         if lr.get("status") == "failed":
             return "failed"
@@ -316,8 +378,36 @@ def api_run_all(confirm: bool = False):
 # API: system, containers, stacks
 # --------------------------------------------------------------------------
 
+def _ram_gb():
+    try:
+        info = {}
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, v = line.split(":", 1)
+                info[k] = int(v.strip().split()[0]) * 1024
+        total = info["MemTotal"]
+        avail = info.get("MemAvailable", info.get("MemFree", 0))
+        return round((total - avail) / 1024**3, 1), round(total / 1024**3, 1)
+    except (OSError, ValueError):
+        return None, None
+
+def _uptime_str():
+    try:
+        secs = float(open("/proc/uptime").read().split()[0])
+    except (OSError, ValueError):
+        return None
+    d, secs = divmod(int(secs), 86400)
+    h, m = divmod(secs, 3600)
+    return f"{d}d {h}h {m // 60}m" if d else f"{h}h {m // 60}m"
+
+def _lan_ip():
+    r = _sh(["hostname", "-I"])
+    return r.stdout.split()[0] if r.returncode == 0 and r.stdout.split() else None
+
 @app.get("/api/system")
 def api_system():
+    if DEMO:
+        return _demo_system()
     disk = shutil.disk_usage(TANK if os.path.exists(TANK) else "/")
     try:
         temp = int(open("/sys/class/thermal/thermal_zone0/temp").read()) / 1000
@@ -332,19 +422,29 @@ def api_system():
         hostname = open("/etc/hostname").read().strip()
     except OSError:
         hostname = None
-    return {"cpu_temp_c": temp, "hostname": hostname, "swarm": swarm,
+    ram_used, ram_total = _ram_gb()
+    return {"cpu_temp_c": temp, "hostname": hostname, "ip": _lan_ip(),
+            "swarm": swarm, "uptime": _uptime_str(),
+            "ram_used_gb": ram_used, "ram_total_gb": ram_total,
             "tank_total_gb": round(disk.total / 1024**3, 1),
             "tank_free_gb": round(disk.free / 1024**3, 1)}
 
+def _container_row(name, image, state, status, project=None):
+    return {"name": name, "image": image, "state": state, "status": status,
+            "project": project}
+
 @app.get("/api/containers")
 def api_containers():
+    if DEMO:
+        return [_container_row(*row) for row in DEMO_CONTAINERS]
     if docker is not None:
         try:
             client = docker.from_env()
-            return [{"name": c.name,
-                     "image": c.image.tags[0] if c.image.tags else "?",
-                     "state": c.status,
-                     "status": c.attrs["State"]["Status"]}
+            return [_container_row(
+                        c.name,
+                        c.image.tags[0] if c.image.tags else "?",
+                        c.status, c.attrs["State"]["Status"],
+                        c.labels.get("com.docker.compose.project"))
                     for c in client.containers.list(all=True)]
         except Exception:
             pass
@@ -354,17 +454,102 @@ def api_containers():
     for line in r.stdout.strip().splitlines():
         try:
             d = json.loads(line)
-            out.append({"name": d.get("Names", "?"), "image": d.get("Image", "?"),
-                        "state": d.get("State", "?"), "status": d.get("Status", "?")})
+            project = None
+            labels = d.get("Labels", "") or ""
+            for part in labels.split(","):
+                if part.startswith("com.docker.compose.project="):
+                    project = part.split("=", 1)[1]
+            out.append(_container_row(d.get("Names", "?"), d.get("Image", "?"),
+                                      d.get("State", "?"), d.get("Status", "?"),
+                                      project))
         except json.JSONDecodeError:
             pass
     return out
 
+# --------------------------------------------------------------------------
+# API: core services (plex / pihole / homeassistant / samba)
+# --------------------------------------------------------------------------
+
+SERVICE_TARGETS = {"plex": "plex", "pihole": "pihole",
+                   "homeassistant": "homeassistant", "samba": "samba"}
+
+@app.get("/api/services")
+def api_services():
+    """Core services with their live state, for the Overview tab."""
+    containers = {c["name"]: c for c in api_containers()}
+    steps = {s["id"]: s for s in api_steps()}
+    out = []
+    for name, container in (("plex", "plex"), ("pihole", "pihole"),
+                            ("homeassistant", "homeassistant")):
+        c = containers.get(container)
+        out.append({"id": name, "name": name, "container": container,
+                    "state": (c["state"] if c else "missing")})
+    samba_done = steps.get("08", {}).get("status") == "done"
+    out.append({"id": "samba", "name": "samba", "container": None,
+                "state": "running" if samba_done else "stopped"})
+    return out
+
+@app.post("/api/services/{name}/restart")
+def api_service_restart(name: str):
+    if name not in SERVICE_TARGETS:
+        raise HTTPException(404, "unknown service")
+    if name == "samba":
+        r = _sh(["systemctl", "restart", "smbd"])
+    else:
+        r = _sh(["docker", "restart", SERVICE_TARGETS[name]])
+    return {"service": name, "ok": r.returncode == 0,
+            "output": (r.stdout + r.stderr).strip()}
+
 @app.get("/api/stacks")
 def api_stacks():
+    if DEMO:
+        return [{"name": s, "running": s not in DEMO_STACK_STOPPED}
+                for s in stack_names()]
     return [{"name": s,
              "running": run_stack(s, "ps", "-q")["output"].strip() != ""}
             for s in stack_names()]
+
+@app.get("/api/pihole24h")
+def api_pihole24h():
+    """Pi-hole query history for the overview chart. Demo mode only for now;
+    on the Pi this proxies the Pi-hole API (TODO), so the UI falls back to
+    'no data' when this returns 404."""
+    if DEMO:
+        return _demo_pihole24h()
+    raise HTTPException(404, "pi-hole history not available")
+
+@app.get("/api/pihole/summary")
+def api_pihole_summary():
+    """Pi-hole summary stats + top lists. Demo mode only; 404 on the real Pi
+    until the Pi-hole API proxy is implemented."""
+    if DEMO:
+        ph = _demo_pihole24h()
+        t = time.time()
+        wobble = lambda base, amp: round(base + amp * math.sin(t / 300.0))
+        return {
+            "status": "enabled",
+            "dns_queries_today": ph["total_queries"],
+            "ads_blocked_today": ph["total_blocked"],
+            "ads_percentage_today": ph["block_pct"],
+            "domains_being_blocked": 148213,
+            "clients_ever": 9,
+            "clients_active": 7,
+            "top_blocked": [
+                {"domain": "doubleclick.net", "count": wobble(1843, 60)},
+                {"domain": "googleads.g.doubleclick.net", "count": wobble(1204, 45)},
+                {"domain": "analytics.google.com", "count": wobble(987, 30)},
+                {"domain": "adservice.google.com", "count": wobble(743, 25)},
+                {"domain": "graph.facebook.com", "count": wobble(512, 20)},
+                {"domain": "telemetry.nergy.space", "count": wobble(388, 15)},
+            ],
+            "top_clients": [
+                {"client": "192.168.1.50", "count": wobble(21340, 400)},
+                {"client": "192.168.1.61", "count": wobble(15980, 300)},
+                {"client": "192.168.1.72", "count": wobble(11204, 250)},
+                {"client": "192.168.1.10", "count": wobble(6120, 120)},
+            ],
+        }
+    raise HTTPException(404, "pi-hole summary not available")
 
 @app.post("/api/stacks/{name}/{action}")
 def api_stack_action(name: str, action: str):

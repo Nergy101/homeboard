@@ -1,0 +1,90 @@
+---
+# For configuration options and examples, please see:
+# https://gethomepage.dev/configs/services/
+
+- About me:
+      - My Blog:
+            icon: mdi-typewriter-#667EEA
+            href: http://blog.nergy.space/
+            description: Blogs about my software shenanigans
+      - My Portfolio:
+            icon: mdi-account-tie-#82D3E3
+            href: http://portfolio.nergy.space/
+            description: Portfolio of projects and techs I know
+
+- Retro Ranker:
+      - Retro Ranker:
+            icon: https://retroranker.site/logos/retro-ranker/rr-logo.svg
+            href: https://retroranker.site/
+            description: Emulation handhelds
+      - PocketBase:
+            icon: sh-pocketbase
+            href: https://pocketbase.retroranker.site/_/
+            description: Backend as a service
+      - Umami:
+            icon: sh-umami-light
+            href: https://umami.nergy.space/websites/34d0e3cb-e9cf-4554-8b1c-27541fb877c0
+            description: Page Analytics
+      - Kuma:
+            icon: sh-uptime-kuma
+            href: https://kuma.nergy.space/status/retroranker
+            description: Uptime pages
+
+- Tovedem:
+      - Tovedem:
+            icon: mdi-drama-masks-#AD1545
+            href: https://tovedem.nergy.space/
+            description: Local theater & plays
+      - PocketBase:
+            icon: sh-pocketbase
+            href: https://pocketbase.nergy.space/_/
+            description: Backend as a service
+      - Umami:
+            icon: sh-umami-light
+            href: https://umami.nergy.space/teams/87f3e8d5-5460-4465-adc3-e82664dbfa41/websites/bab4204b-062f-4b87-9433-00ff1a6c091f
+            description: Page Analytics
+      - Kuma:
+            icon: sh-uptime-kuma
+            href: https://kuma.nergy.space/status/tovedem
+            description: Uptime pages
+
+- Muorg:
+      - Muorg desktop/android:
+            icon: https://muorg.nergy.space/favicon.svg
+            href: https://github.com/Nergy101/Muorg/releases
+            description: Muorg Applications
+      - Muorg web client:
+            icon: mdi-music-note-#759346
+            href: https://muorg.nergy.space/
+            description: Self-hostable Web Client
+      - Muorg web server:
+            icon: mdi-cast-#759346
+            href: https://muorg-server.nergy.space/
+            description: Self-hostable Server
+- Mistral:
+      - Mistral Playground:
+            icon: si-mistralai
+            href: https://mistral.nergy.space/
+            description: Self-hosted Mistral AI playground
+
+- Others:
+      - Nginx Proxy Manager:
+            icon: sh-nginx-proxy-manager
+            href: https://proxy.nergy.space/
+            description: Proxy manager for everything
+      - Kuma:
+            icon: sh-uptime-kuma
+            href: https://kuma.nergy.space/status/all
+            description: Uptime pages for everything
+      - Gitea:
+            icon: mdi-tea-#6d983a
+            href: https://gitea.nergy.space/
+            description: Git repository hosting
+      - Beszel:
+            icon: sh-beszel
+            href: https://beszel.nergy.space/
+            description: Server monitoring
+      - Dockhand:
+            icon: si-docker-#2496ED
+            href: https://dockhand.nergy.space/
+            description: Docker container management

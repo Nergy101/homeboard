@@ -1,0 +1,23 @@
+services:
+    umami:
+        image: ghcr.io/umami-software/umami:postgresql-latest
+        ports:
+            - "3000:3000"
+        environment:
+            DATABASE_URL: postgresql://umami:${UMAMI_POSTGRES_PASSWORD}@db:5432/umami
+            DATABASE_TYPE: postgresql
+            APP_SECRET: ${UMAMI_APP_SECRET}
+        depends_on:
+            - db
+        restart: always
+        mem_limit: 400m
+    db:
+        image: postgres:15-alpine
+        environment:
+            POSTGRES_DB: umami
+            POSTGRES_USER: umami
+            POSTGRES_PASSWORD: ${UMAMI_POSTGRES_PASSWORD}
+        volumes:
+            - /umami/db/data:/var/lib/postgresql/data
+        restart: always
+        mem_limit: 250m

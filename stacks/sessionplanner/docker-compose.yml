@@ -1,0 +1,17 @@
+services:
+    sessionplanner:
+        image: ghcr.io/nergy101/sessionplanner:latest
+        container_name: sessionplanner
+        restart: unless-stopped
+        ports:
+            - "8200:8000"
+        env_file: ".env"
+        environment:
+            DB_PATH: /data/session-planner.db
+        # Bind mount rather than a named volume so the SQLite file can be
+        # copied straight off the host. Owned by uid 1993, the image's deno user.
+        volumes:
+            - ./data:/data
+        mem_limit: 512m
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"

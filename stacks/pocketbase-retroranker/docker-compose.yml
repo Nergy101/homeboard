@@ -1,0 +1,13 @@
+services:
+    pocketbase:
+        image: ghcr.io/muchobien/pocketbase:latest
+        container_name: retroranker-pocketbase
+        restart: unless-stopped
+        ports:
+            - "9001:8090"
+        env_file: ".env"
+        volumes:
+            - /retroranker/data:/pb_data
+            - /retroranker/public:/pb_public
+            - /retroranker/hooks:/pb_hooks
+        mem_limit: 1024m

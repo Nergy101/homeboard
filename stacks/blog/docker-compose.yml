@@ -1,0 +1,10 @@
+services:
+    blog:
+        image: nergy101/blog:latest
+        container_name: blog
+        restart: unless-stopped
+        ports:
+            - "5000:80"
+        mem_limit: 200m
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"

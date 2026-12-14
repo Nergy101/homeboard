@@ -1,0 +1,25 @@
+---
+# For configuration options and examples, please see:
+# https://gethomepage.dev/configs/bookmarks
+
+- Socials:
+      - BlueSky:
+            - icon: sh-bluesky
+              href: https://bsky.app/profile/nergy101.bsky.social
+              description: My profile
+
+- Recruiters:
+      - LinkedIn:
+            - icon: sh-linkedin
+              href: https://www.linkedin.com/in/christian-van-dijk-657069134/
+              description: My profile
+- Developers:
+      - Github:
+            - icon: sh-github-light
+              href: https://github.com/nergy101
+              description: My profile
+- Others:
+      - Email:
+            - icon: sh-gmail
+              href: mailto:cdijk4@gmail.com
+              description: Send me an email

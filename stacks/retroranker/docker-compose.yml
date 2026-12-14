@@ -1,0 +1,11 @@
+services:
+    retro-ranker:
+        image: nergy101/retro-ranker:latest
+        container_name: retro-ranker
+        restart: unless-stopped
+        ports:
+            - "9000:8000"
+        env_file: ".env"
+        mem_limit: 2000mb
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"

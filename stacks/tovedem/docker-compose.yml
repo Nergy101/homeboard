@@ -1,0 +1,10 @@
+services:
+    tovedem:
+        image: nergy101/tovedem:latest
+        container_name: tovedem
+        restart: unless-stopped
+        ports:
+            - "4001:80"
+        mem_limit: 256m
+        env_file:
+            - .env

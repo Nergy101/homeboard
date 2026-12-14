@@ -1,0 +1,16 @@
+services:
+    pocketbase:
+        image: ghcr.io/muchobien/pocketbase:latest
+        container_name: tovedem-pocketbase
+        mem_limit: 128m
+        restart: unless-stopped
+        environment:
+            MAIL_IMAGE_BASE_URL: https://tovedem.nergy.space
+            RECAPTCHA_SECRET: ${RECAPTCHA_SECRET}
+            RECAPTCHA_PUB_SECRET: ${RECAPTCHA_PUB_SECRET}
+        ports:
+            - "8090:8090"
+        volumes:
+            - /tovedem/data:/pb_data
+            - /tovedem/public:/pb_public
+            - /tovedem/hooks:/pb_hooks

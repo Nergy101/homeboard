@@ -1,0 +1,12 @@
+services:
+  mistral-playground:
+    container_name: mistral-playground
+    image: ghcr.io/nergy101/mistral-nergy:latest
+    ports:
+      - "4321:4321"
+    env_file:
+      - .env
+    restart: unless-stopped
+    mem_limit: 512m
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"

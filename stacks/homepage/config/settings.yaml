@@ -1,0 +1,50 @@
+---
+# For configuration options and examples, please see:
+# https://gethomepage.dev/configs/settings/
+
+title: Homepage | Nergy.space
+icon: sh-homepage-light
+description: Welcome to my homepage!
+
+favicon: https://blog.nergy.space/assets/favicon.ico
+background:
+    image: https://images.pexels.com/photos/1809644/pexels-photo-1809644.jpeg
+    blur: md # https://tailwindcss.com/docs/backdrop-blur
+    saturate: 100 # https://tailwindcss.com/docs/backdrop-saturate
+    brightness: 100 # https://tailwindcss.com/docs/backdrop-brightness
+    opacity: 80 # https://tailwindcss.com/docs/backdrop-opacity
+
+theme: dark
+color: slate
+language: en
+font: Inter, sans-serif
+
+layout:
+    About me:
+        # tab: Projects
+        style: row
+        columns: 2
+    Retro Ranker:
+        # tab: Projects
+        style: row
+        columns: 4
+    Tovedem:
+        # tab: Projects
+        style: row
+        columns: 4
+    Muorg:
+        # tab: Projects
+        style: row
+        columns: 3
+    Others:
+        # tab: Projects
+        style: row
+        columns: 2
+
+# Header Configuration
+headerStyle: boxed
+headerHideOnScroll: true
+
+# Sidebar Configuration
+sidebarStyle: clean
+sidebarHideOnMobile: true

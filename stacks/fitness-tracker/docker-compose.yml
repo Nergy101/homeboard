@@ -1,0 +1,39 @@
+# Runs the pushed :latest images. Just `docker compose up` and open
+# http://localhost:8100 — the frontend proxies /api to the backend over the
+# internal network, so nothing else needs configuring.
+#
+#   docker compose up            # run it
+#   docker compose build         # build the images locally
+#   docker compose push          # push them (after: docker login ghcr.io)
+services:
+    backend:
+        image: ghcr.io/nergy101/fitness-tracker-backend:latest
+        build: ./backend
+        expose:
+            - "8000"
+        # /data is a literal FS bind mount (was the named volume backend-data).
+        # SQLite DB + settings.toml + backup_config.json all persist here.
+        volumes:
+            - ./data:/data
+            - ./backups:/backups
+        networks:
+            - app
+        restart: unless-stopped
+        mem_limit: 256m
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"
+    frontend:
+        image: ghcr.io/nergy101/fitness-tracker-frontend:latest
+        build: ./frontend
+        ports:
+            - "8100:80"
+        depends_on:
+            - backend
+        networks:
+            - app
+        restart: unless-stopped
+        mem_limit: 128m
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"
+networks:
+    app:

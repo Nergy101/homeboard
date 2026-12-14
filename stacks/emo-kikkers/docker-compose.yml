@@ -1,0 +1,58 @@
+# Emo Kikkers 🐸🖤 — één stack voor lokaal én op de VPS.
+#
+#   cp .env.example .env      # vul SITE_PASSWORD in (en eventueel PORT)
+#   docker compose up -d --build
+#   open http://localhost:${PORT}
+#
+# Op de VPS staat dezelfde compose in /root/code/emo-kikkers naast deze .env:
+#
+#   docker compose pull && docker compose up -d
+#
+# Het image komt uit Docker Hub (nergy101/emo-kikkers); `docker compose push`
+# pusht wat je lokaal hebt gebouwd. Alles wat blijft staan (de database
+# emo-kikkers.db, de foto's en het sessiegeheim) staat in ./data op de host.
+
+services:
+  emo-kikkers:
+    image: ${IMAGE:-nergy101/emo-kikkers:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: emo-kikkers
+    # De host-poort is instelbaar; in de container luistert de app altijd op 8000.
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      DATA_DIR: /data
+      # Verplicht: zonder wachtwoord start de site niet. Zet 'm in .env.
+      SITE_PASSWORD: ${SITE_PASSWORD:?zet SITE_PASSWORD in .env — zie .env.example}
+      # Optioneel: vast geheim voor de login-cookies (anders maakt de app er één in ./data).
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      # Code voor Wrapped-wijzigingen en beheer van de Kikkerlijsten.
+      KIKKER_CODE: ${KIKKER_CODE:-}
+      # Spreekbeurt: fal.ai voor AI-slides, deAPI voor promptverbetering en de kostenrem per room.
+      FAL_KEY: ${FAL_KEY:-}
+      DEAPI_API_KEY: ${DEAPI_API_KEY:-}
+      SB_MAX_IMAGES_PER_ROOM: ${SB_MAX_IMAGES_PER_ROOM:-150}
+      # Optioneel: het publieke adres voor deelplaatjes (og:image), anders uit de proxy-headers.
+      SITE_URL: ${SITE_URL:-}
+      # Optioneel: VAPID-sleutels voor pushmeldingen (anders maakt de app ze in ./data/.vapid.json).
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    volumes:
+      # Database + foto's + .session-secret naast de compose, zodat een nieuwe
+      # container je gegevens niet meeneemt het graf in.
+      - ./data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: [
+        "CMD",
+        "deno",
+        "eval",
+        'const r = await fetch("http://127.0.0.1:8000/"); if (!r.ok) Deno.exit(1);',
+      ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s

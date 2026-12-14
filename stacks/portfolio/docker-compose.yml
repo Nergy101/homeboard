@@ -1,0 +1,10 @@
+services:
+    portfolio:
+        image: nergy101/portfolio:latest
+        container_name: portfolio
+        restart: unless-stopped
+        ports:
+            - "8080:80"
+        mem_limit: 128m
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"

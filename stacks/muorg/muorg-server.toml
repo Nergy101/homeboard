@@ -1,0 +1,58 @@
+[server]
+# Use 0.0.0.0 when running in Docker; use 127.0.0.1 for local-only standalone use.
+host = "0.0.0.0"
+port = 7700
+# IMPORTANT: change this to a long random string before exposing to the internet.
+# All API requests must include: Authorization: Bearer <api_key>
+api_key = "CHANGE_ME_LONG_RANDOM_STRING"
+
+[library]
+# Paths to scan for music files. Sub-folders are scanned recursively.
+# Matches the ./music volume mount in docker-compose.yml.
+content_paths = []
+# Rescan all content_paths on startup (true) or only when triggered via API (false).
+scan_on_startup = true
+
+# How many cloud objects to read tags from in parallel during a remote scan.
+# Keep this ABOVE the [[library.remotes]] block: in TOML every bare key after a
+# table header belongs to that table.
+remote_scan_concurrency = 8
+
+# ── Cloud storage (Hetzner Object Storage, S3-compatible) ─────────────────────
+# Bucket "muorg" in Nuremberg. Music here is indexed alongside /music above and
+# behaves identically in the clients: search, seeking, transcoding, cover art,
+# tag editing.
+#
+# TO ENABLE: replace the two placeholder values below with the real S3 key pair
+# from Hetzner Console -> Object Storage -> muorg -> S3 credentials -> Generate
+# credentials (the secret is shown only once), then:
+#     cd /root/code/muorg && docker compose restart server
+#
+# Until they are replaced, the cloud scan fails with 403 and logs an error each
+# startup; the local /music library keeps working normally.
+#
+# Keep this block LAST in [library] — every bare key below it belongs to it.
+[[library.remotes]]
+name = "cloud"
+bucket = "muorg"
+endpoint = "https://nbg1.your-objectstorage.com"
+region = "nbg1"
+virtual_hosted_style = true          # required for Hetzner
+access_key_id = "CHANGE_ME_S3_ACCESS_KEY_ID"
+secret_access_key = "CHANGE_ME_S3_SECRET_ACCESS_KEY"
+# prefix = ""                        # optional sub-folder inside the bucket
+
+[storage]
+# Keep these inside the /data volume so they persist across restarts.
+db_path = "/data/muorg.db"
+backup_dir = "/data/backups"
+# Cover art extracted from cloud tracks is cached here so browsing does not hit
+# the bucket once per row. Local /music tracks are unaffected.
+cover_cache_dir = "/data/covers"
+cover_cache_max_bytes = 536870912    # 512 MiB
+
+[cors]
+# Origins allowed to call the API.
+# Use ["*"] for LAN / home-server use; restrict to your domain for public deployments.
+allowed_origins = ["*", "http://localhost:7800", "http://127.0.0.1:7800"]
+

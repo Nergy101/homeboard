@@ -1,0 +1,48 @@
+services:
+    muorg-docs:
+        image: ghcr.io/nergy101/muorg-docs:latest
+        container_name: muorg-docs
+        ports:
+            - "7900:80"
+        restart: unless-stopped
+        mem_limit: 256m
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"
+    server:
+        image: ghcr.io/nergy101/muorg-server:latest
+        working_dir: /app
+        ports:
+            - "7700:7700"
+        volumes:
+            # Config file — copy muorg-server.example.toml → muorg-server.toml and edit it.
+            - ./muorg-server.toml:/app/muorg-server.toml:ro
+            # Persistent data (SQLite DB + backups)
+            - ./muorg-data:/data
+        restart: unless-stopped
+        mem_limit: 256m
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "sh",
+                    "-c",
+                    "curl -sf http://localhost:7700/api/health || exit 1",
+                ]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"
+
+    web:
+        image: ghcr.io/nergy101/muorg-web:latest
+        ports:
+            - "7800:80"
+        restart: unless-stopped
+        mem_limit: 256m
+        depends_on:
+            server:
+                condition: service_healthy
+        labels:
+            - "com.centurylinklabs.watchtower.enable=true"
